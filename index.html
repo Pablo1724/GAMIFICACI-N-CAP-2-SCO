@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laser Hangman: Capítulo 2</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --laser-red: #ff2a6d;
+            --laser-blue: #05d9e8;
+            --dark-bg: #01012b;
+            --panel-bg: #005678;
+            --text-glow: 0 0 10px var(--laser-blue);
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: var(--dark-bg);
+            color: white;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-image: radial-gradient(circle at center, #1a1a40 0%, #000 100%);
+        }
+
+        /* Contenedor Principal */
+        .game-console {
+            width: 90%;
+            max-width: 900px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid var(--laser-blue);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 0 30px rgba(5, 217, 232, 0.2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Pantalla de Estado (Ahorcado Visual) */
+        .status-display {
+            width: 100%;
+            height: 150px;
+            border-bottom: 2px solid var(--laser-blue);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Representación del Láser (Vidas) */
+        .laser-system {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .laser-diode {
+            font-size: 3rem;
+            color: var(--laser-red);
+            filter: drop-shadow(0 0 15px var(--laser-red));
+            transition: 0.3s;
+        }
+        .fiber-cable {
+            width: 200px;
+            height: 8px;
+            background: #333;
+            position: relative;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .light-pulse {
+            position: absolute;
+            top: 0; left: 0;
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, var(--laser-red), transparent);
+            box-shadow: 0 0 20px var(--laser-red);
+            transition: width 0.5s;
+        }
+        .detector {
+            font-size: 2.5rem;
+            color: #444; /* Apagado por defecto */
+            transition: 0.3s;
+        }
+        .detector.active { color: var(--laser-blue); filter: drop-shadow(0 0 15px var(--laser-blue)); }
+
+        /* Área de Palabra */
+        .word-display {
+            font-size: 2.5rem;
+            letter-spacing: 10px;
+            margin: 20px 0;
+            font-weight: 700;
+            text-shadow: var(--text-glow);
+            min-height: 60px;
+        }
+
+        /* Pista */
+        .hint-text {
+            font-size: 1.2rem;
+            color: #d1d5db;
+            margin-bottom: 30px;
+            text-align: center;
+            background: rgba(5, 217, 232, 0.1);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border-left: 4px solid var(--laser-blue);
+            max-width: 80%;
+        }
+
+        /* Teclado Virtual */
+        .keyboard {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            max-width: 700px;
+        }
+        .key {
+            width: 45px;
+            height: 45px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--laser-blue);
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Rajdhani', sans-serif;
+        }
+        .key:hover:not(.disabled) {
+            background: var(--laser-blue);
+            color: black;
+            box-shadow: 0 0 15px var(--laser-blue);
+        }
+        .key.disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            border-color: #555;
+        }
+        .key.correct { background: rgba(5, 217, 232, 0.3); border-color: var(--laser-blue); color: var(--laser-blue); }
+        .key.wrong { background: rgba(255, 42, 109, 0.3); border-color: var(--laser-red); color: var(--laser-red); }
+
+        /* Estadísticas */
+        .stats {
+            position: absolute;
+            top: 10px; right: 20px;
+            font-size: 1.2rem;
+            color: var(--laser-blue);
+        }
+
+        /* Modal Final */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            animation: fadeIn 0.5s;
+        }
+        .modal-overlay.active { display: flex; }
+        
+        .modal-content h2 { font-size: 4rem; margin: 0; }
+        .win { color: var(--laser-blue); text-shadow: 0 0 20px var(--laser-blue); }
+        .lose { color: var(--laser-red); text-shadow: 0 0 20px var(--laser-red); }
+        
+        .btn-restart {
+            margin-top: 20px;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            background: transparent;
+            color: white;
+            border: 2px solid white;
+            cursor: pointer;
+            font-family: 'Rajdhani', sans-serif;
+            transition: 0.3s;
+        }
+        .btn-restart:hover { background: white; color: black; box-shadow: 0 0 20px white; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } 100% { transform: translateX(0); } }
+        .shake { animation: shake 0.3s; }
+
+    </style>
+</head>
+<body>
+
+<div class="game-console">
+    <div class="stats"><i class="fa-solid fa-star"></i> Puntos: <span id="score">0</span> | Nivel: <span id="level">1</span>/10</div>
+    
+    <!-- Visualización de Vidas (Láser perdiendo potencia) -->
+    <div class="status-display">
+        <div class="laser-system">
+            <i class="fa-solid fa-dharmachakra laser-diode" id="laser-icon"></i>
+            <div class="fiber-cable">
+                <div class="light-pulse" id="beam"></div>
+            </div>
+            <i class="fa-solid fa-satellite-dish detector" id="detector-icon"></i>
+        </div>
+        <div style="position: absolute; bottom: 10px; right: 10px; font-size: 0.9rem; color: #666;">INTENTOS: <span id="attempts">6</span></div>
+    </div>
+
+    <div class="hint-text" id="hint">
+        <i class="fa-solid fa-circle-info"></i> Cargando pista...
+    </div>
+
+    <div class="word-display" id="word-container">_ _ _ _ _</div>
+
+    <div class="keyboard" id="keyboard">
+        <!-- Teclas generadas por JS -->
+    </div>
+
+    <!-- Pantalla Final -->
+    <div class="modal-overlay" id="end-screen">
+        <div class="modal-content text-center">
+            <h2 id="final-title" class="win">¡SISTEMA ESTABLE!</h2>
+            <p id="final-msg" style="font-size: 1.5rem; margin-top: 10px;">Has completado la calibración.</p>
+            <p style="font-size: 1.2rem; color: #aaa;">Puntuación Final: <span id="final-score">0</span></p>
+            <button class="btn-restart" onclick="location.reload()">REINICIAR SISTEMA</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- BANCO DE PREGUNTAS (CAPÍTULO 2) ---
+    const words = [
+        { word: "LASER", hint: "Dispositivo que emite luz coherente mediante emisión estimulada." },
+        { word: "LED", hint: "Fuente de luz incoherente de bajo costo usada en fibras multimodo." },
+        { word: "FOTODIODO", hint: "Componente semiconductor que convierte luz en corriente eléctrica." },
+        { word: "RESPONSIVIDAD", hint: "Parámetro que mide la eficiencia de un detector (Amperios/Watt)." },
+        { word: "AVALANCHA", hint: "Tipo de fotodiodo (APD) que tiene ganancia interna multiplicando electrones." },
+        { word: "ACOPLAMIENTO", hint: "Proceso mecánico crítico de introducir la luz de la fuente a la fibra." },
+        { word: "TRANSMISOR", hint: "Módulo que integra la fuente de luz, circuitos de control y modulación." },
+        { word: "RECEPTOR", hint: "Módulo encargado de recuperar la señal eléctrica original a partir de la luz." },
+        { word: "SENSIBILIDAD", hint: "Potencia óptica mínima que necesita el receptor para funcionar correctamente." },
+        { word: "RUIDO", hint: "Factor indeseado (térmico o shot) que limita la calidad de la señal en el receptor." }
+    ];
+
+    let currentLevel = 0;
+    let currentWord = "";
+    let currentHint = "";
+    let guessedLetters = [];
+    let mistakes = 0;
+    let score = 0;
+    const maxMistakes = 6;
+
+    const keyboardDiv = document.getElementById("keyboard");
+    const wordContainer = document.getElementById("word-container");
+    const hintText = document.getElementById("hint");
+    const beam = document.getElementById('beam');
+    const attemptsDisplay = document.getElementById('attempts');
+    const detectorIcon = document.getElementById('detector-icon');
+
+    // Inicializar Teclado
+    const alphabet = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ";
+    alphabet.split("").forEach(letter => {
+        const btn = document.createElement("button");
+        btn.innerText = letter;
+        btn.classList.add("key");
+        btn.onclick = () => handleGuess(letter, btn);
+        keyboardDiv.appendChild(btn);
+    });
+
+    function startGame() {
+        if (currentLevel >= words.length) {
+            showGameOver(true);
+            return;
+        }
+
+        const levelData = words[currentLevel];
+        currentWord = levelData.word;
+        currentHint = levelData.hint;
+        guessedLetters = [];
+        mistakes = 0;
+
+        // Reset UI
+        updateWordDisplay();
+        hintText.innerHTML = `<i class="fa-solid fa-microchip"></i> PISTA: ${currentHint}`;
+        document.getElementById("level").innerText = currentLevel + 1;
+        updateLaserStatus();
+        resetKeyboard();
+    }
+
+    function updateWordDisplay() {
+        const display = currentWord.split("").map(letter => (guessedLetters.includes(letter) ? letter : "_")).join(" ");
+        wordContainer.innerText = display;
+
+        if (!display.includes("_")) {
+            setTimeout(nextLevel, 1000); // Ganó el nivel
+        }
+    }
+
+    function handleGuess(letter, btnElement) {
+        if (guessedLetters.includes(letter) || mistakes >= maxMistakes) return;
+
+        guessedLetters.push(letter);
+        btnElement.classList.add("disabled");
+
+        if (currentWord.includes(letter)) {
+            btnElement.classList.add("correct");
+            score += 10;
+            updateWordDisplay();
+        } else {
+            btnElement.classList.add("wrong");
+            mistakes++;
+            score = Math.max(0, score - 5); // Penalización
+            updateLaserStatus();
+            document.querySelector('.game-console').classList.add('shake');
+            setTimeout(() => document.querySelector('.game-console').classList.remove('shake'), 300);
+        }
+        document.getElementById("score").innerText = score;
+        checkLoss();
+    }
+
+    function updateLaserStatus() {
+        const health = Math.max(0, 100 - (mistakes * (100 / maxMistakes)));
+        beam.style.width = `${health}%`;
+        attemptsDisplay.innerText = maxMistakes - mistakes;
+
+        // Cambiar color si está crítico
+        if (health < 30) {
+            beam.style.background = "var(--laser-red)";
+            beam.style.boxShadow = "0 0 20px var(--laser-red)";
+        } else {
+            beam.style.background = "linear-gradient(90deg, var(--laser-blue), white)";
+            beam.style.boxShadow = "0 0 20px var(--laser-blue)";
+        }
+
+        if (health === 100) detectorIcon.classList.add('active');
+        else detectorIcon.classList.remove('active');
+    }
+
+    function checkLoss() {
+        if (mistakes >= maxMistakes) {
+            showGameOver(false);
+        }
+    }
+
+    function nextLevel() {
+        currentLevel++;
+        // Efecto visual de éxito
+        detectorIcon.style.color = "#0aff0a";
+        setTimeout(() => {
+            detectorIcon.style.color = ""; // Reset
+            startGame();
+        }, 800);
+    }
+
+    function resetKeyboard() {
+        const keys = document.querySelectorAll(".key");
+        keys.forEach(k => {
+            k.classList.remove("disabled", "correct", "wrong");
+        });
+    }
+
+    function showGameOver(win) {
+        const modal = document.getElementById("end-screen");
+        const title = document.getElementById("final-title");
+        const msg = document.getElementById("final-msg");
+        
+        modal.classList.add("active");
+        document.getElementById("final-score").innerText = score;
+
+        if (win) {
+            title.innerText = "¡ENLACE ESTABLE!";
+            title.className = "win";
+            msg.innerText = "Has configurado correctamente todos los dispositivos ópticos.";
+        } else {
+            title.innerText = "¡SEÑAL PERDIDA!";
+            title.className = "lose";
+            msg.innerText = `El sistema falló en el concepto: ${currentWord}`;
+        }
+    }
+
+    // Iniciar
+    startGame();
+
+</script>
+
+</body>
+</html>
